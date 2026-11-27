@@ -33,7 +33,7 @@ class Advanced_Mailer extends ModuleObject
 			'dkim' => '********._domainkey',
 		),
 		'mailgun' => array(
-			'conf' => array('domain', 'api_key'),
+			'conf' => array('domain', 'api_key', 'api_region'),
 			'spf' => 'include:mailgun.org',
 			'dkim' => 'mailo._domainkey',
 		),
@@ -48,12 +48,12 @@ class Advanced_Mailer extends ModuleObject
 			'dkim' => '********.pm._domainkey',
 		),
 		'sendgrid' => array(
-			'conf' => array('username', 'password'),
+			'conf' => array('api_key', 'api_region'),
 			'spf' => 'include:sendgrid.net',
 			'dkim' => 'smtpapi._domainkey',
 		),
 		'sparkpost' => array(
-			'conf' => array('api_key'),
+			'conf' => array('api_key', 'api_region'),
 			'spf' => 'include:sparkpostmail.com',
 			'dkim' => '********._domainkey',
 		),
@@ -65,10 +65,17 @@ class Advanced_Mailer extends ModuleObject
 	);
 	
 	/**
-	 * Definition of sending methods available in PHP 5.3.
+	 * Sending methods available on PHP 5.3.
 	 */
 	public $sending_methods_php53 = array('dummy', 'mail', 'smtp', 'woorimail');
 	
+	public function getAvailableSendingMethods()
+	{
+		if(PHP_VERSION_ID < 50300) return array();
+		if(PHP_VERSION_ID < 50400) return $this->sending_methods_php53;
+		return array_keys($this->sending_methods);
+	}
+
 	/**
 	 * Get the configuration of the current module.
 	 */
@@ -81,7 +88,7 @@ class Advanced_Mailer extends ModuleObject
 			$config->is_enabled = 'N';
 			$config->sending_method = 'mail';
 		}
-		if(!$config->sending_method)
+		if(empty($config->sending_method))
 		{
 			$config->sending_method = 'mail';
 		}
@@ -91,6 +98,15 @@ class Advanced_Mailer extends ModuleObject
 			$config = $this->migrateConfig($config);
 		}
 		
+		if (empty($config->sendgrid_api_key) && isset($config->sendgrid_password) && strpos($config->sendgrid_password, 'SG.') === 0)
+		{
+			$config->sendgrid_api_key = $config->sendgrid_password;
+		}
+		unset($config->sendgrid_username, $config->sendgrid_password);
+		foreach (array('mailgun_api_region', 'sendgrid_api_region', 'sparkpost_api_region') as $field)
+		{
+			if (empty($config->$field)) $config->$field = 'global';
+		}
 		return $config;
 	}
 	
@@ -116,7 +132,11 @@ class Advanced_Mailer extends ModuleObject
 		
 		if(isset($config->password))
 		{
-			if(in_array('password', $this->sending_methods[$config->sending_method]['conf']))
+			if ($config->sending_method === 'sendgrid' && strpos($config->password, 'SG.') === 0 && empty($config->sendgrid_api_key))
+			{
+				$config->sendgrid_api_key = $config->password;
+			}
+			elseif(in_array('password', $this->sending_methods[$config->sending_method]['conf']))
 			{
 				$config->{$config->sending_method . '_password'} = $config->password;
 			}

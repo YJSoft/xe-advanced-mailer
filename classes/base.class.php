@@ -34,7 +34,7 @@ class Base
 	public function __construct($force_sending_method = null)
 	{
 		// Load SwiftMailer
-		if(version_compare(PHP_VERSION, '5.4', '<'))
+		if(PHP_VERSION_ID < 50600)
 		{
 			include_once dirname(__DIR__) . '/vendor/swiftmailer/swiftmailer/lib/swift_required.php';
 		}
@@ -51,7 +51,7 @@ class Base
 		}
 		
 		// Auto-fill the sender info
-		if(self::$config->sender_email)
+		if(!empty(self::$config->sender_email))
 		{
 			try
 			{
@@ -60,12 +60,12 @@ class Base
 			}
 			catch (\Exception $e)
 			{
-				$this->errors[] = array($e->getMessage());
+				$this->errors[] = $e->getMessage();
 			}
 		}
 		
 		// Auto-fill the Reply-To address
-		if(self::$config->reply_to)
+		if(!empty(self::$config->reply_to))
 		{
 			try
 			{
@@ -73,7 +73,7 @@ class Base
 			}
 			catch (\Exception $e)
 			{
-				$this->errors[] = array($e->getMessage());
+				$this->errors[] = $e->getMessage();
 			}
 		}
 	}
@@ -81,7 +81,7 @@ class Base
 	/**
 	 * Method for checking whether this class is from Advanced Mailer
 	 */
-	public function isAdvancedMailer()
+	public static function isAdvancedMailer()
 	{
 		return true;
 	}
@@ -131,7 +131,7 @@ class Base
 		}
 		catch (\Exception $e)
 		{
-			$this->errors[] = array($e->getMessage());
+			$this->errors[] = $e->getMessage();
 		}
 	}
 	
@@ -142,7 +142,7 @@ class Base
 	 */
 	public function getSender()
 	{
-		$from = $this->message->getFrom();
+		$from = (array) $this->message->getFrom();
 		foreach($from as $email => $name)
 		{
 			if($name === '')
@@ -172,7 +172,7 @@ class Base
 		}
 		catch (\Exception $e)
 		{
-			$this->errors[] = array($e->getMessage());
+			$this->errors[] = $e->getMessage();
 		}
 	}
 	
@@ -183,7 +183,7 @@ class Base
 	 */
 	public function getReceiptor()
 	{
-		$to = $this->message->getTo();
+		$to = (array) $this->message->getTo();
 		foreach($to as $email => $name)
 		{
 			if($name === '')
@@ -233,7 +233,7 @@ class Base
 		}
 		catch (\Exception $e)
 		{
-			$this->errors[] = array($e->getMessage());
+			$this->errors[] = $e->getMessage();
 		}
 	}
 	
@@ -251,7 +251,7 @@ class Base
 		}
 		catch (\Exception $e)
 		{
-			$this->errors[] = array($e->getMessage());
+			$this->errors[] = $e->getMessage();
 		}
 	}
 	
@@ -269,7 +269,7 @@ class Base
 		}
 		catch (\Exception $e)
 		{
-			$this->errors[] = array($e->getMessage());
+			$this->errors[] = $e->getMessage();
 		}
 	}
 	
@@ -376,7 +376,7 @@ class Base
 	 * @param array $matches Match info.
 	 * @return string
 	 */
-	public function replaceResourceRealPath($matches)
+	public static function replaceResourceRealPath($matches)
 	{
 		return preg_replace('/src=(["\']?)files/i', 'src=$1' . \Context::getRequestUri() . 'files', $matches[0]);
 	}
@@ -432,7 +432,7 @@ class Base
 		{
 			$embedded = \Swift_EmbeddedFile::fromPath($original_filename);
 			$newcid = $this->message->embed($embedded);
-			$this->content = str_replace(array("cid:$cid", $cid), $newcid, $this->content);
+			$this->content = strtr($this->content, array("cid:$cid" => $newcid, $cid => $newcid));
 		}
 		
 		// Set content type
@@ -458,17 +458,24 @@ class Base
 		$sending_method = self::$config->sending_method;
 		
 		// Check whether an exception should be used
-		$to = $this->message->getTo();
+		$to = (array) $this->message->getTo();
 		reset($to); $to_email = key($to);
 		if($to_email !== null && $to_email !== false)
 		{
 			$sending_method = $this->getSendingMethod($to_email);
 		}
 		
+		$module = new \Advanced_Mailer();
+		if (!in_array($sending_method, $module->getAvailableSendingMethods(), true))
+		{
+			$this->errors[] = \Context::getLang('msg_advanced_mailer_sending_method_is_invalid');
+			return false;
+		}
+
 		// Reset Message-ID
 		$random = substr(hash('sha256', mt_rand() . microtime() . getmypid()), 0, 32);
-		$sender = $this->message->getFrom(); reset($sender);
-		$id = $random . '@' . (preg_match('/^(.+)@([^@]+)$/', key($sender), $matches) ? $matches[2] : 'swift.generated');
+		$sender = (array) $this->message->getFrom(); reset($sender);
+		$id = $random . '@' . (preg_match('/^(.+)@([^@]+)$/', (string) key($sender), $matches) ? $matches[2] : 'swift.generated');
 		$this->message->getHeaders()->get('Message-ID')->setId($id);
 		
 		// Create a copy of the email using the sending method
@@ -503,7 +510,7 @@ class Base
 		catch (\Exception $e)
 		{
 			$result = false;
-			$this->errors[] = array($e->getMessage());
+			$this->errors[] = $e->getMessage();
 		}
 		
 		// Call the 'after' trigger
@@ -588,7 +595,7 @@ class Base
 		
 		if(strpos($domain, 'xn--') !== false) $domain = idn_to_utf8($domain);
 		
-		if(is_array(self::$config->exceptions))
+		if(isset(self::$config->exceptions) && is_array(self::$config->exceptions))
 		{
 			foreach(self::$config->exceptions as $exception)
 			{
@@ -629,7 +636,7 @@ class Base
 	 * @param string $email_address Email address to check
 	 * @return bool
 	 */
-	public function checkMailMX($email_address)
+	public static function checkMailMX($email_address)
 	{
 		if(!self::isVaildMailAddress($email_address))
 		{
@@ -656,7 +663,7 @@ class Base
 	 * @param string $email_address Email address to check
 	 * @return string
 	 */
-	public function isVaildMailAddress($email_address)
+	public static function isVaildMailAddress($email_address)
 	{
 		if(preg_match("/([a-z0-9\_\-\.]+)@([a-z0-9\_\-\.]+)/i", $email_address))
 		{

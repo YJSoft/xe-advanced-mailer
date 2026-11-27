@@ -16,19 +16,8 @@ class Advanced_MailerAdminView extends Advanced_Mailer
 		$config = $this->getConfig();
 		$member_config = getModel('module')->getModuleConfig('member');
 		
-		if(version_compare(PHP_VERSION, '5.3', '<'))
-		{
-			$available_sending_methods = array();
-		}
-		elseif(version_compare(PHP_VERSION, '5.4', '<'))
-		{
-			$available_sending_methods = $this->sending_methods_php53;
-		}
-		else
-		{
-			$available_sending_methods = array_keys($this->sending_methods);
-		}
-		
+		$available_sending_methods = $this->getAvailableSendingMethods();
+
 		Context::set('advanced_mailer_config', (array)$config);
 		Context::set('available_sending_methods', $available_sending_methods);
 		Context::set('sending_methods', $this->sending_methods);
@@ -48,15 +37,8 @@ class Advanced_MailerAdminView extends Advanced_Mailer
 		$config = $this->getConfig();
 		Context::set('advanced_mailer_config', (array)$config);
 		
-		if(version_compare(PHP_VERSION, '5.4', '<'))
-		{
-			$available_sending_methods = $this->sending_methods_php53;
-		}
-		else
-		{
-			$available_sending_methods = array_keys($this->sending_methods);
-		}
-		
+		$available_sending_methods = $this->getAvailableSendingMethods();
+
 		Context::set('available_sending_methods', $available_sending_methods);
 		Context::set('sending_methods', $this->sending_methods);
 		Context::set('sending_method', $config->sending_method);

@@ -31,8 +31,8 @@ XE에 내장된 `Mail` 클래스를 대체하므로
 파일 첨부 가능 여부, 최대 첨부 용량, CID 첨부 가능 여부, 커스텀 헤더 등은
 API에 따라 차이가 있으니 반드시 충분한 테스트를 거치시기 바랍니다.
 
-클래스 오토로딩이 적용된 **XE 1.8.3 이상, PHP 5.4 이상**에서 사용 가능하며,
-PHP 5.3에서도 설치할 수는 있으나 일부 발송 방식을 사용할 수 없습니다.
+클래스 오토로딩이 적용된 **XE 1.8.3 이상, PHP 5.3 이상**에서 사용할 수 있습니다.
+PHP 5.3에서는 더미, PHP 내장 메일, SMTP, 우리메일을 지원하며 PHP 5.4부터 모든 발송 방식을 사용할 수 있습니다.
 
 **[주의]** 인증 및 알림 용도로 소량의 메일을 자주 발송하기에 적합한 모듈입니다.
 전체공지나 광고 등 대량메일을 발송할 때는 전문업체를 직접 이용하시기 바랍니다.
@@ -93,52 +93,27 @@ SMTP 로그인이 되지 않으니 주의하시기 바랍니다.
 
 ### Amazon SES API
 
-클라우드 서비스로 유명한 아마존에서 운영하는 메일 발송 서비스입니다.
-메일 1건당 가격이 매우 저렴하다는 장점이 있으나, 처음 셋팅하는 과정이 다소 복잡하고
-일부 포털에는 배달이 되지 않거나 스팸으로 취급받기도 하니 주의하시기 바랍니다.
-
-  - AWS Region: AWS Region (예: `us-east-1`)
-  - AWS Access Key: AWS Access Key
-  - AWS Secret Key: AWS Secret Key
+발신 이메일이나 도메인을 인증한 AWS 리전(예: 서울 `ap-northeast-2`)과 `ses:SendEmail` 권한이 있는 AWS Access Key, Secret Key를 입력합니다. SES v2 API를 사용하므로 기존 정책에서 `ses:SendRawEmail`만 허용한 경우 `ses:SendEmail` 권한을 추가하세요.
 
 ### Mailgun API
 
-대형 IDC 업체인 Rackspace에서 운영하는 API입니다.
-셋팅은 비교적 간단하고, 월 10,000건까지 무료로 발송할 수 있습니다.
-설정할 때 반드시 도메인을 입력해야 하니 주의하세요.
-
-  - 도메인: Mailgun에 등록된 도메인 입력
-  - API Key: Mailgun에서 발급받은 API key 입력
+Mailgun에 등록한 발신 도메인과 해당 도메인에서 메일을 보낼 수 있는 API 키를 입력합니다. EU에 등록한 도메인은 API 리전을 EU로 선택하세요.
 
 ### Mandrill API
 
-대량메일 발송 전문업체인 Mailchimp에서 트랜잭션 메일 발송을 위해 별도로 개발한 상품으로 월 12,000건까지 무료로 발송할 수 있었으나,
-2016년 4월부터 Mailchimp 유료 회원에게만 제공된다고 하니 주의하시기 바랍니다.
-
-  - API Key: Mandrill에서 발급받은 API key 입력
+Mailchimp Transactional에서 발급받은 API 키를 입력합니다.
 
 ### Postmark API
 
-트랜잭션 메일 발송 전문업체로, 대량메일은 취급하지 않습니다.
-셋팅이 매우 간단하고, 최초 가입시 25,000건을 발송할 수 있는 포인트가 적립됩니다.
-
-  - API Key: Postmark에서 발급받은 API key 입력
+메일을 보낼 Postmark 서버의 Server API Token을 입력합니다.
 
 ### SendGrid API
 
-대량메일 발송 전문업체이며, 월 회비가 있지만 하루 400건(월 12,000건)까지는
-무료로 사용할 수 있습니다. 셋팅은 비교적 간단합니다.
-
-  - 아이디: SendGrid 회원 아이디
-  - 비밀번호: SendGrid 회원 비밀번호
+SendGrid의 Mail Send 권한으로 발급한 API 키를 입력합니다. 기존에 계정 비밀번호를 사용했다면 API 키로 교체해야 합니다. 비밀번호 칸에 저장했던 SendGrid API 키는 그대로 사용할 수 있습니다. EU 리전 하위 계정은 API 리전을 EU로 선택하세요.
 
 ### SparkPost API
 
-트랜잭션 메일 및 대량메일 발송 전문업체로 셋팅이 비교적 간단하고,
-하루 최대 10,000건, 월 100,000건까지 무료로 발송할 수 있습니다.
-사용하실 도메인의 postmaster@도메인 주소로 메일을 받을 수 있어야 가입 인증이 가능합니다.
-
-  - API Key: SparkPost에서 발급받은 API key 입력
+Transmissions 발송 권한이 있는 API 키를 입력합니다. SparkPost EU 계정은 API 리전을 EU로 선택하세요.
 
 ### 우리메일 API
 

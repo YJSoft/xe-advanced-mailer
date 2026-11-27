@@ -144,6 +144,10 @@
 		<value xml:lang="ko"><![CDATA[API Key]]></value>
 		<value xml:lang="en"><![CDATA[API Key]]></value>
 	</item>
+	<item name="cmd_advanced_mailer_api_region">
+		<value xml:lang="ko"><![CDATA[API 리전]]></value>
+		<value xml:lang="en"><![CDATA[API region]]></value>
+	</item>
 	<item name="cmd_advanced_mailer_aws_region">
 		<value xml:lang="ko"><![CDATA[AWS Region]]></value>
 		<value xml:lang="en"><![CDATA[AWS Region]]></value>

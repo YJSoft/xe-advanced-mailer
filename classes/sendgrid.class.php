@@ -8,94 +8,56 @@ namespace Advanced_Mailer;
  * @license GPLv2 or Later <https://www.gnu.org/licenses/gpl-2.0.html>
  * @brief Advanced Mailer Transport: SendGrid
  */
-class Sendgrid extends Base
+require_once __DIR__ . '/api.class.php';
+
+class Sendgrid extends Api
 {
-	public $assembleMessage = false;
-	
+	private function addresses($mailboxes)
+	{
+		$result = array();
+		foreach ((array) $mailboxes as $email => $name)
+		{
+			$address = array('email' => $email);
+			if ((string) $name !== '') $address['name'] = $name;
+			$result[] = $address;
+		}
+		return $result;
+	}
+
 	public function send()
 	{
-		$sendgrid = new \SendGrid(self::$config->sendgrid_username, self::$config->sendgrid_password);
-		$email = new \SendGrid\Email();
-		$email->setSubject($this->message->getSubject());
-		
-		if ($from = $this->message->getFrom())
+		if (empty(self::$config->sendgrid_api_key))
 		{
-			foreach($from as $address => $name)
-			{
-				$email->setFrom($address)->setFromName($name);
-			}
+			throw new \RuntimeException('SendGrid requires a Mail Send API key.');
 		}
-		if ($to = $this->message->getTo())
+		$personalization = array('to' => $this->addresses($this->message->getTo()));
+		if ($cc = $this->message->getCc()) $personalization['cc'] = $this->addresses($cc);
+		if ($bcc = $this->message->getBcc()) $personalization['bcc'] = $this->addresses($bcc);
+		$from = $this->addresses($this->message->getFrom());
+		if (!$from) throw new \RuntimeException('SendGrid requires a sender.');
+		$data = array(
+			'from' => $from[0],
+			'personalizations' => array($personalization),
+			'subject' => $this->message->getSubject(),
+			'content' => array(array('type' => $this->content_type === 'html' ? 'text/html' : 'text/plain',
+				'value' => $this->message->getBody())),
+		);
+		if ($replyTo = $this->message->getReplyTo()) $data['reply_to_list'] = $this->addresses($replyTo);
+		if ($references = $this->message->getHeaders()->get('References'))
 		{
-			foreach($to as $address => $name)
-			{
-				$email->addTo($address)->addToName($name);
-			}
+			$data['headers'] = array('References' => $references->getFieldBodyModel());
 		}
-		if ($cc = $this->message->getCc())
+		foreach ($this->message->getChildren() as $part)
 		{
-			foreach($cc as $address => $name)
-			{
-				$email->addCc($address);
-			}
+			if (!($part instanceof \Swift_Mime_Attachment)) continue;
+			$file = array('filename' => $part->getFilename(), 'type' => $part->getContentType(),
+				'content' => base64_encode($part->getBody()), 'disposition' => $part->getDisposition());
+			if ($part->getDisposition() === 'inline') $file['content_id'] = $part->getId();
+			$data['attachments'][] = $file;
 		}
-		if ($bcc = $this->message->getBcc())
-		{
-			foreach($bcc as $address => $name)
-			{
-				$email->addBcc($address);
-			}
-		}
-		$replyTo = $this->message->getReplyTo();
-		if($replyTo)
-		{
-			reset($replyTo);
-			$email->setReplyTo(key($replyTo));
-		}
-		$references = $this->message->getHeaders()->get('References');
-		if(is_object($references)) $references = $references->toString();
-		if(strlen(trim($references)) > 12)
-		{
-			$email->addHeader('References', substr($references, 12));
-		}
-		
-		foreach($this->attachments as $original_filename => $filename)
-		{
-			$email->addAttachment($original_filename, $filename);
-		}
-		foreach($this->cidAttachments as $cid => $original_filename)
-		{
-			$email->addAttachment($original_filename, basename($filename), $cid);
-		}
-		
-		if($this->content_type === 'html')
-		{
-			$email->setHtml($this->content);
-		}
-		else
-		{
-			$email->setBody($this->content);
-		}
-		
-		try
-		{
-			$result = $sendgrid->send($email);
-		}
-		catch(\SendGrid\Exception $e)
-		{
-			$this->errors = array('SendGrid: Exception ' . $e->getCode() . ' - ' . $e->getMessage());
-			return false;
-		}
-		
-		$result = $result->getBody();
-		if($result['message'] === 'success')
-		{
-			return true;
-		}
-		else
-		{
-			$this->errors = array('SendGrid: ' . $result['message']);
-			return false;
-		}
+		$host = $this->regionalHost('sendgrid_api_region', 'api.sendgrid.com', 'api.eu.sendgrid.com');
+		$headers = array('Authorization' => 'Bearer ' . self::$config->sendgrid_api_key, 'Content-Type' => 'application/json');
+		$this->post('https://' . $host . '/v3/mail/send', $headers, $this->json($data), 202);
+		return true;
 	}
 }

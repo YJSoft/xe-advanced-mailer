@@ -8,54 +8,30 @@ namespace Advanced_Mailer;
  * @license GPLv2 or Later <https://www.gnu.org/licenses/gpl-2.0.html>
  * @brief Advanced Mailer Transport: Mandrill
  */
-class Mandrill extends Base
+require_once __DIR__ . '/api.class.php';
+
+class Mandrill extends Api
 {
-	public $assembleMessage = true;
-	
 	public function send()
 	{
-		$recipients = array();
-		if ($to = $this->message->getTo())
+		$recipients = $this->envelopeRecipients();
+		$body = $this->json(array('key' => self::$config->mandrill_api_key,
+			'raw_message' => $this->rawMessage(), 'to' => $recipients));
+		$result = $this->post('https://mandrillapp.com/api/1.0/messages/send-raw.json', array('Content-Type' => 'application/json'), $body);
+		if (!$result || count($result) !== count($recipients))
 		{
-			foreach($to as $address => $name)
+			throw new \RuntimeException('Mandrill returned an incomplete recipient list.');
+		}
+		$accepted = true;
+		foreach ($result as $recipient)
+		{
+			if (!isset($recipient['status']) || !in_array($recipient['status'], array('sent', 'queued', 'scheduled'), true))
 			{
-				$recipients[] = $address;
+				$accepted = false;
+				$this->errors[] = 'Mandrill: ' . (isset($recipient['email']) ? $recipient['email'] : '')
+					. ' ' . (isset($recipient['reject_reason']) ? $recipient['reject_reason'] : 'recipient not accepted');
 			}
 		}
-		if ($cc = $this->message->getCc())
-		{
-			foreach($cc as $address => $name)
-			{
-				$recipients[] = $address;
-			}
-		}
-		if ($bcc = $this->message->getBcc())
-		{
-			foreach($bcc as $address => $name)
-			{
-				$recipients[] = $address;
-			}
-		}
-		
-		try
-		{
-			$mandrill = new \Mandrill(self::$config->mandrill_api_key);
-			$result = $mandrill->messages->sendRaw($this->message->toString(), null, null, $recipients);
-		}
-		catch(\Mandrill_Error $e)
-		{
-			$this->errors = array(get_class($e) . ': ' . $e->getMessage());
-			return false;
-		}
-		
-		$this->errors = array();
-		foreach($result as $item)
-		{
-			if($item['status'] === 'rejected' || $item['status'] === 'invalid')
-			{
-				$this->errors[] = 'Mandrill: ' . $item['email'] . ' - ' . $item['status'] . ' (' . $item['reject_reason'] . ')';
-			}
-		}
-		return count($this->errors) ? false : true;
+		return $accepted;
 	}
 }

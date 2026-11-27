@@ -66,7 +66,7 @@ class Advanced_MailerAdminController extends Advanced_Mailer
 			$domains = trim(Context::get('exception_' . $i . '_domains'));
 			if ($method !== '' && $domains !== '')
 			{
-				if ($method !== 'default' && !isset($this->sending_methods[$method]))
+				if ($method !== 'default' && !in_array($method, $this->getAvailableSendingMethods(), true))
 				{
 					return $this->createObject(-1, 'msg_advanced_mailer_sending_method_is_invalid');
 				}
@@ -242,6 +242,11 @@ class Advanced_MailerAdminController extends Advanced_Mailer
 			$result = $oMail->send();
 			
 			Mail::$config = $previous_config;
+			if (is_object($result) && !$result->toBool())
+			{
+				$oMail->errors[] = $result->getMessage();
+				$result = false;
+			}
 			if (!$result)
 			{
 				if (count($oMail->errors))
@@ -288,22 +293,30 @@ class Advanced_MailerAdminController extends Advanced_Mailer
 	{
 		$request_args = Context::getRequestVars();
 		$args = $this->getConfig();
-		$args->is_enabled = $request_args->is_enabled === 'N' ? 'N' : 'Y';
-		$args->log_sent_mail = $request_args->log_sent_mail === 'Y' ? 'Y' : 'N';
-		$args->log_errors = $request_args->log_errors === 'Y' ? 'Y' : 'N';
+		$args->is_enabled = isset($request_args->is_enabled) && $request_args->is_enabled === 'N' ? 'N' : 'Y';
+		$args->log_sent_mail = isset($request_args->log_sent_mail) && $request_args->log_sent_mail === 'Y' ? 'Y' : 'N';
+		$args->log_errors = isset($request_args->log_errors) && $request_args->log_errors === 'Y' ? 'Y' : 'N';
 		$args->sending_method = trim($request_args->sending_method ?: 'mail');
 		$args->sending_method = preg_replace('/\W/', '', $args->sending_method);
 		foreach ($this->sending_methods as $sending_method => $sending_conf)
 		{
 			foreach ($sending_conf['conf'] as $conf_name)
 			{
-				$args->{$sending_method . '_' . $conf_name} = trim($request_args->{$sending_method . '_' . $conf_name} ?: '');
+				$field = $sending_method . '_' . $conf_name;
+				if ($conf_name === 'api_region')
+				{
+					$args->$field = isset($request_args->$field) && $request_args->$field === 'eu' ? 'eu' : 'global';
+				}
+				else
+				{
+					$args->$field = isset($request_args->$field) ? trim($request_args->$field) : '';
+				}
 			}
 		}
 		$args->sender_name = trim($request_args->sender_name ?: '');
 		$args->sender_email = trim($request_args->sender_email ?: '');
 		$args->reply_to = trim($request_args->reply_to ?: '');
-		$args->force_sender = $request_args->force_sender === 'Y' ? 'Y' : 'N';
+		$args->force_sender = isset($request_args->force_sender) && $request_args->force_sender === 'Y' ? 'Y' : 'N';
 		return $args;
 	}
 	
@@ -317,6 +330,11 @@ class Advanced_MailerAdminController extends Advanced_Mailer
 			return true;
 		}
 		
+		if (!in_array($args->sending_method, $this->getAvailableSendingMethods(), true))
+		{
+			return 'msg_advanced_mailer_sending_method_is_invalid';
+		}
+
 		switch ($args->sending_method)
 		{
 			case 'dummy':
@@ -349,7 +367,7 @@ class Advanced_MailerAdminController extends Advanced_Mailer
 				break;
 				
 			case 'ses':
-				if (!$args->ses_region || !preg_match('/^[a-z0-9.-]+$/', $args->ses_region))
+				if (!$args->ses_region || !preg_match('/^[a-z]{2}(?:-[a-z0-9]+)+-[0-9]+$/D', $args->ses_region))
 				{
 					return 'msg_advanced_mailer_aws_region_is_invalid';
 				}
@@ -375,23 +393,13 @@ class Advanced_MailerAdminController extends Advanced_Mailer
 				}
 				break;
 				
+			case 'sendgrid':
 			case 'mandrill':
 			case 'postmark':
 			case 'sparkpost':
 				if (!$args->{$args->sending_method . '_api_key'})
 				{
 					return 'msg_advanced_mailer_api_key_is_empty';
-				}
-				break;
-				
-			case 'sendgrid':
-				if (!$args->sendgrid_username)
-				{
-					return 'msg_advanced_mailer_username_is_empty';
-				}
-				if (!$args->sendgrid_password)
-				{
-					return 'msg_advanced_mailer_password_is_empty';
 				}
 				break;
 				
